@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
@@ -7,9 +8,6 @@ using System.Windows.Forms;
 
 namespace TurAcentesi
 {
-    /* ======================================================
-       YARDIMCI VERİTABANI SINIFI
-       ====================================================== */
     public static class DbHelper
     {
         public static readonly string ConnectionString =
@@ -40,25 +38,22 @@ namespace TurAcentesi
             }
         }
 
-        public static void FillCombo(ComboBox cb, string table, string idCol, string nameCol, bool addAllRow)
+        // Artık ham SELECT query yok, doğrudan Stored Procedure çağırır
+        public static void FillCombo(ComboBox cb, string spName, string idCol, string nameCol, bool addAllRow)
         {
-            using (SqlConnection connection = new SqlConnection(ConnectionString))
+            DataTable dt = GetTable(spName);
+
+            if (addAllRow)
             {
-                DataTable dt = new DataTable();
-                new SqlDataAdapter("SELECT " + idCol + ", " + nameCol + " FROM " + table + " ORDER BY " + nameCol, connection).Fill(dt);
-
-                if (addAllRow)
-                {
-                    DataRow all = dt.NewRow();
-                    all[idCol] = 0;
-                    all[nameCol] = "Tümü";
-                    dt.Rows.InsertAt(all, 0);
-                }
-
-                cb.DataSource = dt;
-                cb.DisplayMember = nameCol;
-                cb.ValueMember = idCol;
+                DataRow all = dt.NewRow();
+                all[idCol] = 0;
+                all[nameCol] = "Tümü";
+                dt.Rows.InsertAt(all, 0);
             }
+
+            cb.DataSource = dt;
+            cb.DisplayMember = nameCol;
+            cb.ValueMember = idCol;
         }
 
         public static object ComboIdOrNull(ComboBox cb)
@@ -85,10 +80,53 @@ namespace TurAcentesi
             return tel.StartsWith("0") ? tel : "0" + tel;
         }
 
-        public static void HideIdColumns(DataGridView grid)
+        public static void FormatGrid(DataGridView grid)
         {
             foreach (string col in new[] { "tour_id", "region_id", "transport_id", "type_id", "is_active" })
                 if (grid.Columns.Contains(col)) grid.Columns[col].Visible = false;
+
+            var basliklar = new Dictionary<string, string>
+            {
+                { "tour_name",         "Tur Adı" },
+                { "region_name",       "Bölge" },
+                { "transport_name",    "Ulaşım" },
+                { "type_name",         "Tur Türü" },
+                { "price",             "Fiyat" },
+                { "duration_days",     "Süre (Gün)" },
+                { "start_date",        "Başlangıç Tarihi" },
+                { "quota",             "Kontenjan" },
+                { "tour_description",  "Açıklama" },
+                { "reservation_id",    "Rez. No" },
+                { "customer_name",     "Müşteri Adı" },
+                { "customer_surname",  "Soyadı" },
+                { "customer_tel",      "Telefon" },
+                { "customer_mail",     "E-Posta" },
+                { "person_count",      "Kişi Sayısı" },
+                { "total_price",       "Toplam Tutar" },
+                { "reservation_date",  "Rezervasyon Tarihi" },
+                { "reservation_count", "Rezervasyon Sayısı" },
+                { "total_persons",     "Toplam Kişi" },
+                { "total_revenue",     "Toplam Ciro" },
+                { "total_spent",       "Toplam Harcama" }
+            };
+
+            foreach (var item in basliklar)
+                if (grid.Columns.Contains(item.Key))
+                    grid.Columns[item.Key].HeaderText = item.Value;
+
+            foreach (string col in new[] { "price", "total_price", "total_revenue", "total_spent" })
+            {
+                if (grid.Columns.Contains(col))
+                {
+                    grid.Columns[col].DefaultCellStyle.Format = "#,##0.00 ₺";
+                    grid.Columns[col].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                }
+            }
+
+            if (grid.Columns.Contains("start_date"))
+                grid.Columns["start_date"].DefaultCellStyle.Format = "dd.MM.yyyy";
+            if (grid.Columns.Contains("reservation_date"))
+                grid.Columns["reservation_date"].DefaultCellStyle.Format = "dd.MM.yyyy HH:mm";
         }
     }
 
@@ -117,7 +155,6 @@ namespace TurAcentesi
             this.Size = new Size(1050, 680);
             this.StartPosition = FormStartPosition.CenterScreen;
 
-            // --- FİLTRE PANELİ ---
             GroupBox grpFilter = new GroupBox { Text = "Tur Filtrele", Location = new Point(15, 10), Size = new Size(1000, 110) };
 
             grpFilter.Controls.Add(new Label { Text = "Bölge:", Location = new Point(15, 25), AutoSize = true });
@@ -151,7 +188,6 @@ namespace TurAcentesi
 
             grpFilter.Controls.AddRange(new Control[] { combo_region, combo_transport, combo_type, txt_min_price, txt_max_price, btn_admin, txt_search, chk_available, btn_filter, btn_clear });
 
-            // --- TABLO ---
             dataGridView1 = new DataGridView
             {
                 Location = new Point(15, 130),
@@ -163,7 +199,6 @@ namespace TurAcentesi
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
             };
 
-            // --- REZERVASYON PANELİ ---
             GroupBox grpRes = new GroupBox { Text = "Seçili Tura Rezervasyon Yap", Location = new Point(15, 480), Size = new Size(1000, 140) };
 
             grpRes.Controls.Add(new Label { Text = "Ad:", Location = new Point(15, 35), AutoSize = true });
@@ -193,9 +228,9 @@ namespace TurAcentesi
         {
             try
             {
-                DbHelper.FillCombo(combo_region, "Table_Regions", "region_id", "region_name", true);
-                DbHelper.FillCombo(combo_transport, "Table_Transport", "transport_id", "transport_name", true);
-                DbHelper.FillCombo(combo_type, "Table_TourType", "type_id", "type_name", true);
+                DbHelper.FillCombo(combo_region, "sp_select_Table_Regions", "region_id", "region_name", true);
+                DbHelper.FillCombo(combo_transport, "sp_select_Table_Transport", "transport_id", "transport_name", true);
+                DbHelper.FillCombo(combo_type, "sp_select_Table_TourType", "type_id", "type_name", true);
                 ListAll();
             }
             catch (Exception ex) { MessageBox.Show("Bağlantı/Yükleme hatası: " + ex.Message); }
@@ -204,7 +239,7 @@ namespace TurAcentesi
         private void ListAll()
         {
             dataGridView1.DataSource = DbHelper.GetTable("sp_new_select_Table_Tours");
-            DbHelper.HideIdColumns(dataGridView1);
+            DbHelper.FormatGrid(dataGridView1);
         }
 
         private void btn_filter_Click(object sender, EventArgs e)
@@ -220,7 +255,7 @@ namespace TurAcentesi
                     new SqlParameter("@search", DbHelper.TextOrNull(txt_search.Text)),
                     new SqlParameter("@only_available", chk_available.Checked));
 
-                DbHelper.HideIdColumns(dataGridView1);
+                DbHelper.FormatGrid(dataGridView1);
                 if (dataGridView1.Rows.Count == 0) MessageBox.Show("Bu kriterlere uygun tur bulunamadı.");
             }
             catch (Exception ex) { MessageBox.Show("Filtreleme hatası: " + ex.Message); }
@@ -264,7 +299,7 @@ namespace TurAcentesi
     }
 
     /* ======================================================
-       ADMİN GİRİŞ EKRANI (Kullanıcı: admin | Şifre: admin123)
+       ADMİN GİRİŞ EKRANI
        ====================================================== */
     public class Form_Admin_Login : Form
     {
@@ -316,7 +351,7 @@ namespace TurAcentesi
     }
 
     /* ======================================================
-       ADMİN YÖNETİM PANELİ
+       ADMİN YÖNETİM PANELİ + ÖZEL RAPORLAR
        ====================================================== */
     public class Form_Admin : Form
     {
@@ -330,7 +365,7 @@ namespace TurAcentesi
         public Form_Admin()
         {
             this.Text = "Tur Acentesi - Admin Paneli";
-            this.Size = new Size(1050, 680);
+            this.Size = new Size(1050, 710);
             this.StartPosition = FormStartPosition.CenterScreen;
 
             GroupBox grp = new GroupBox { Text = "Tur Bilgileri", Location = new Point(15, 10), Size = new Size(1000, 155) };
@@ -364,29 +399,39 @@ namespace TurAcentesi
 
             grp.Controls.AddRange(new Control[] { txt_tour_name, combo_region, combo_transport, combo_type, txt_price, num_days, num_quota, dtp_start, txt_description });
 
-            // --- BUTONLAR ---
-            Button btn_save = new Button { Text = "Kaydet", Location = new Point(15, 175), Size = new Size(110, 32) };
+            // --- CRUD BUTONLARI ---
+            Button btn_save = new Button { Text = "Kaydet", Location = new Point(15, 175), Size = new Size(95, 32) };
             btn_save.Click += btn_save_Click;
 
-            Button btn_select = new Button { Text = "Turları Listele", Location = new Point(135, 175), Size = new Size(110, 32) };
+            Button btn_select = new Button { Text = "Turları Listele", Location = new Point(118, 175), Size = new Size(105, 32) };
             btn_select.Click += btn_select_Click;
 
-            Button btn_start_upd = new Button { Text = "Güncelleme Başlat", Location = new Point(255, 175), Size = new Size(135, 32) };
+            Button btn_start_upd = new Button { Text = "Güncelleme Başlat", Location = new Point(231, 175), Size = new Size(130, 32) };
             btn_start_upd.Click += btn_starting_update_Click;
 
-            Button btn_update = new Button { Text = "Güncelle", Location = new Point(400, 175), Size = new Size(110, 32) };
+            Button btn_update = new Button { Text = "Güncelle", Location = new Point(369, 175), Size = new Size(95, 32) };
             btn_update.Click += btn_update_Click;
 
-            Button btn_delete = new Button { Text = "Sil", Location = new Point(520, 175), Size = new Size(100, 32), BackColor = Color.MistyRose };
+            Button btn_delete = new Button { Text = "Sil", Location = new Point(472, 175), Size = new Size(80, 32), BackColor = Color.MistyRose };
             btn_delete.Click += btn_delete_Click;
 
-            Button btn_res = new Button { Text = "Rezervasyonları Göster", Location = new Point(845, 175), Size = new Size(170, 32), BackColor = Color.LightYellow };
-            btn_res.Click += (s, e) => { try { dataGridView1.DataSource = DbHelper.GetTable("sp_new_select_Table_Reservation"); } catch (Exception ex) { MessageBox.Show(ex.Message); } };
+            // --- ÖZEL SORGULAR & REZERVASYON BUTONLARI ---
+            Button btn_res = new Button { Text = "Rezervasyonlar", Location = new Point(575, 175), Size = new Size(110, 32), BackColor = Color.LightYellow };
+            btn_res.Click += (s, e) => RaporGetir("sp_new_select_Table_Reservation");
+
+            Button btn_rep_region = new Button { Text = "Bölge Cirosu", Location = new Point(693, 175), Size = new Size(100, 32), BackColor = Color.AliceBlue };
+            btn_rep_region.Click += (s, e) => RaporGetir("sp_report_Region_Stats");
+
+            Button btn_rep_cust = new Button { Text = "En İyi Müşteri", Location = new Point(801, 175), Size = new Size(105, 32), BackColor = Color.AliceBlue };
+            btn_rep_cust.Click += (s, e) => RaporGetir("sp_report_Top_Customer");
+
+            Button btn_rep_exp = new Button { Text = "En Pahalılar", Location = new Point(914, 175), Size = new Size(100, 32), BackColor = Color.AliceBlue };
+            btn_rep_exp.Click += (s, e) => RaporGetir("sp_report_MostExpensive_Tour");
 
             dataGridView1 = new DataGridView
             {
                 Location = new Point(15, 220),
-                Size = new Size(1000, 400),
+                Size = new Size(1000, 430),
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect,
                 MultiSelect = false,
                 ReadOnly = true,
@@ -394,17 +439,27 @@ namespace TurAcentesi
                 AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
             };
 
-            this.Controls.AddRange(new Control[] { grp, btn_save, btn_select, btn_start_upd, btn_update, btn_delete, btn_res, dataGridView1 });
+            this.Controls.AddRange(new Control[] { grp, btn_save, btn_select, btn_start_upd, btn_update, btn_delete, btn_res, btn_rep_region, btn_rep_cust, btn_rep_exp, dataGridView1 });
             this.Load += Form_Admin_Load;
+        }
+
+        private void RaporGetir(string spName)
+        {
+            try
+            {
+                dataGridView1.DataSource = DbHelper.GetTable(spName);
+                DbHelper.FormatGrid(dataGridView1);
+            }
+            catch (Exception ex) { MessageBox.Show("Rapor hatası: " + ex.Message); }
         }
 
         private void Form_Admin_Load(object sender, EventArgs e)
         {
             try
             {
-                DbHelper.FillCombo(combo_region, "Table_Regions", "region_id", "region_name", false);
-                DbHelper.FillCombo(combo_transport, "Table_Transport", "transport_id", "transport_name", false);
-                DbHelper.FillCombo(combo_type, "Table_TourType", "type_id", "type_name", false);
+                DbHelper.FillCombo(combo_region, "sp_select_Table_Regions", "region_id", "region_name", false);
+                DbHelper.FillCombo(combo_transport, "sp_select_Table_Transport", "transport_id", "transport_name", false);
+                DbHelper.FillCombo(combo_type, "sp_select_Table_TourType", "type_id", "type_name", false);
                 ClearInputs();
                 btn_select_Click(sender, e);
             }
@@ -457,13 +512,16 @@ namespace TurAcentesi
 
         private void btn_select_Click(object sender, EventArgs e)
         {
-            try { dataGridView1.DataSource = DbHelper.GetTable("sp_new_select_Table_Tours"); DbHelper.HideIdColumns(dataGridView1); }
-            catch (Exception ex) { MessageBox.Show("Listeleme hatası: " + ex.Message); }
+            RaporGetir("sp_new_select_Table_Tours");
         }
 
         private void btn_starting_update_Click(object sender, EventArgs e)
         {
-            if (dataGridView1.SelectedRows.Count == 0) { MessageBox.Show("Lütfen bir tur seçiniz."); return; }
+            if (dataGridView1.SelectedRows.Count == 0 || !dataGridView1.Columns.Contains("tour_id"))
+            {
+                MessageBox.Show("Lütfen önce Turları Listele deyip bir tur seçiniz.");
+                return;
+            }
             try
             {
                 DataGridViewRow row = dataGridView1.SelectedRows[0];
@@ -508,7 +566,11 @@ namespace TurAcentesi
 
         private void btn_delete_Click(object sender, EventArgs e)
         {
-            if (dataGridView1.SelectedRows.Count == 0) { MessageBox.Show("Lütfen silmek için bir tur seçiniz."); return; }
+            if (dataGridView1.SelectedRows.Count == 0 || !dataGridView1.Columns.Contains("tour_id"))
+            {
+                MessageBox.Show("Lütfen silmek için tur listesinden bir tur seçiniz.");
+                return;
+            }
             if (MessageBox.Show("Bu turu silmek istediğinize emin misiniz?", "Silme Onayı", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             try
             {
@@ -517,7 +579,7 @@ namespace TurAcentesi
                 MessageBox.Show("Tur silindi!");
                 btn_select_Click(sender, e);
             }
-            catch (Exception ex) { MessageBox.Show("Silme hatası: " + ex.Message); }
+            catch (Exception ex) { MessageBox.Show("Silme hatası: " + ex.Message); }p
         }
     }
 }
