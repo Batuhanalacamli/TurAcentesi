@@ -39,3 +39,12 @@ C# Windows Forms (.NET Framework 4.7.2) ve Microsoft SQL Server kullanılarak ge
 ## Varsayılan Admin Giriş Bilgileri
 - **Kullanıcı Adı:** `admin`
 - **Şifre:** `admin123`
+## Ekran Görüntüleri
+
+### Müşteri Ekranı
+![Müşteri Ekranı](<img width="1282" height="830" alt="Ekran görüntüsü 2026-12-15 102829" src="https://github.com/user-attachments/assets/03bccf1a-3927-4b24-a53f-8b75545a32f0" />)
+
+### Admin Paneli ve Raporlar
+![Admin Paneli](<img width="1283" height="857" alt="Ekran görüntüsü 2026-12-15 102848" src="https://github.com/user-attachments/assets/31ebc929-ba6a-4e85-9b4b-b83f86e620b2" />)
+
+![Veritabanı Diyagramı](<img width="1197" height="788" alt="Ekran görüntüsü 2026-12-15 102927" src="https://github.com/user-attachments/assets/90fe2518-4171-4e09-a9db-f678ce30844f" />)
